@@ -1,14 +1,52 @@
-database:
-  type: sqlite
-  mysql:
-    host: localhost
-    port: 3306
-    database: townborders
-    user: root
-    password: ""
-auto-detect-signs: true
+# TownBorders Plugin Configuration
+# English language is default, Russian also available
+
+# Language: "en" for English, "ru" for Russian
+language: "en"
+
+# Default color for new towns (hex format or Minecraft color codes)
 default-town-color: "#00FF00"
+
+# Available colors for towns (will be shown in tab completion)
 town-colors:
-  default: "#00FF00"
-  premium: "#FFD700"
-  admin: "#FF5555"
+  green: "#00FF00"
+  gold: "#FFD700"
+  red: "#FF5555"
+  blue: "#00AAFF"
+  pink: "#FF00AA"
+  lime: "#AAFF00"
+  orange: "#FFAA00"
+  purple: "#AA00FF"
+
+# Database settings
+database:
+  # Type: "sqlite" or "mysql"
+  type: "sqlite"
+  # MySQL settings (only if type is mysql)
+  mysql:
+    host: "localhost"
+    port: 3306
+    database: "townborders"
+    user: "root"
+    password: ""
+
+# Dynmap settings
+dynmap:
+  enabled: true
+
+# Auto-detect town signs ([City] or [Town])
+auto-detect-signs: true
+
+# Border messages settings - shows when player enters/exits town territory
+border-messages:
+  # Enable/disable border messages
+  enabled: true
+  
+  # Type of message: "title", "actionbar", or "chat"
+  # title - shows big text in center of screen (white bold)
+  # actionbar - shows text above hotbar
+  # chat - shows in chat
+  type: "title"
+  
+  # Also show in actionbar after title (only works with type "title")
+  show-in-actionbar: true

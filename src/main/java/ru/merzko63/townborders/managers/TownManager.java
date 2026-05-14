@@ -7,6 +7,7 @@ import ru.merzko63.townborders.TownBorders;
 import ru.merzko63.townborders.models.Town;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
 
 public class TownManager {
     private final TownBorders plugin;
@@ -26,8 +27,8 @@ public class TownManager {
                     chunkOwner.put(chunk, town.getId());
                 }
             }
-            // Обновляем карту после загрузки
             Bukkit.getScheduler().runTask(plugin, () -> plugin.getDynmap().updateAllMarkers());
+            plugin.getLogger().info("Loaded " + towns.size() + " towns");
         });
     }
 
@@ -51,56 +52,64 @@ public class TownManager {
         return id != null ? towns.get(id) : null;
     }
 
-    public boolean createTown(Player player, String name, String color) {
-        if (getTownByPlayer(player.getUniqueId()) != null) return false;
-        if (getTownByName(name) != null) return false;
+    public void createTown(Player player, String name, String color, Consumer<Boolean> callback) {
+        if (getTownByPlayer(player.getUniqueId()) != null) {
+            callback.accept(false);
+            return;
+        }
+        if (getTownByName(name) != null) {
+            callback.accept(false);
+            return;
+        }
 
         plugin.getDatabaseManager().createTown(name, player.getUniqueId(), color).thenAccept(id -> {
             if (id != -1) {
                 Town town = new Town(id, name, player.getUniqueId(), color);
                 towns.put(id, town);
-                Bukkit.getScheduler().runTask(plugin, () -> plugin.getDynmap().updateAllMarkers());
+                Bukkit.getScheduler().runTask(plugin, () -> {
+                    plugin.getDynmap().updateAllMarkers();
+                    callback.accept(true);
+                });
+            } else {
+                Bukkit.getScheduler().runTask(plugin, () -> callback.accept(false));
             }
         });
-        return true;
     }
 
-    public void addChunk(Player player, Chunk chunk) {
-        Town town = getTownByPlayer(player.getUniqueId());
-        if (town == null) {
-            player.sendMessage("§cВы не состоите в городе!");
+    public void addChunk(Player player, Chunk chunk, Town town) {
+        String chunkKey = chunk.getWorld().getName() + ";" + chunk.getX() + ";" + chunk.getZ();
+
+        Town existingOwner = getTownByChunk(chunk);
+        if (existingOwner != null && existingOwner.getId() != town.getId()) {
+            player.sendMessage(plugin.getMessage("chunk_already_claimed", existingOwner.getName()));
             return;
         }
 
-        String chunkKey = chunk.getWorld().getName() + ";" + chunk.getX() + ";" + chunk.getZ();
-        if (chunkOwner.containsKey(chunkKey)) {
-            player.sendMessage("§cЭтот чанк уже занят другим городом!");
+        if (town.hasChunk(chunkKey)) {
+            player.sendMessage(plugin.getMessage("chunk_already_yours"));
             return;
         }
 
         town.addChunk(chunkKey);
         chunkOwner.put(chunkKey, town.getId());
+        player.sendMessage(plugin.getMessage("chunk_added", town.getName()));
 
         plugin.getDatabaseManager().saveChunks(town).thenRun(() -> {
             Bukkit.getScheduler().runTask(plugin, () -> plugin.getDynmap().updateTownMarkers(town));
         });
     }
 
-    public void removeChunk(Player player, Chunk chunk) {
-        Town town = getTownByPlayer(player.getUniqueId());
-        if (town == null) {
-            player.sendMessage("§cВы не состоите в городе!");
-            return;
-        }
-
+    public void removeChunk(Player player, Chunk chunk, Town town) {
         String chunkKey = chunk.getWorld().getName() + ";" + chunk.getX() + ";" + chunk.getZ();
+
         if (!town.hasChunk(chunkKey)) {
-            player.sendMessage("§cЭтот чанк не принадлежит вашему городу!");
+            player.sendMessage(plugin.getMessage("chunk_not_yours", town.getName()));
             return;
         }
 
         town.removeChunk(chunkKey);
         chunkOwner.remove(chunkKey);
+        player.sendMessage(plugin.getMessage("chunk_removed", town.getName()));
 
         plugin.getDatabaseManager().saveChunks(town).thenRun(() -> {
             Bukkit.getScheduler().runTask(plugin, () -> plugin.getDynmap().updateTownMarkers(town));

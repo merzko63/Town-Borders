@@ -1,0 +1,82 @@
+package ru.merzko63.townborders.models;
+
+import net.md_5.bungee.api.ChatMessageType;
+import net.md_5.bungee.api.chat.TextComponent;
+import org.bukkit.ChatColor;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerMoveEvent;
+import org.bukkit.scheduler.BukkitRunnable;
+import ru.merzko63.townborders.TownBorders;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+
+public class TownBorderListener implements Listener {
+    private final TownBorders plugin;
+    private final Map<UUID, String> lastTown = new HashMap<>();
+    private final Map<UUID, Long> messageCooldown = new HashMap<>();
+
+    public TownBorderListener(TownBorders plugin) {
+        this.plugin = plugin;
+    }
+
+    @EventHandler
+    public void onPlayerMove(PlayerMoveEvent event) {
+        if (event.getFrom().getChunk().equals(event.getTo().getChunk())) return;
+
+        Player player = event.getPlayer();
+        UUID uuid = player.getUniqueId();
+
+        Town currentTown = plugin.getTownManager().getTownByChunk(event.getTo().getChunk());
+        String currentTownName = currentTown != null ? currentTown.getName() : null;
+        String lastTownName = lastTown.get(uuid);
+
+        long now = System.currentTimeMillis();
+        if (messageCooldown.containsKey(uuid) && messageCooldown.get(uuid) + 3000 > now) return;
+
+        if (currentTownName != null && !currentTownName.equals(lastTownName)) {
+            lastTown.put(uuid, currentTownName);
+            messageCooldown.put(uuid, now);
+            sendBorderMessage(player, "enter", currentTownName);
+        } else if (currentTownName == null && lastTownName != null) {
+            lastTown.remove(uuid);
+            messageCooldown.put(uuid, now);
+            sendBorderMessage(player, "exit", lastTownName);
+        }
+    }
+
+    private void sendBorderMessage(Player player, String type, String townName) {
+        String messageType = plugin.getConfig().getString("border-messages.type", "title");
+        String message = type.equals("enter") ?
+                plugin.getMessage("enter_town", townName) :
+                plugin.getMessage("exit_town", townName);
+
+        switch (messageType.toLowerCase()) {
+            case "actionbar":
+                player.spigot().sendMessage(ChatMessageType.ACTION_BAR,
+                        new TextComponent(ChatColor.WHITE + "" + ChatColor.BOLD + message));
+                break;
+            case "chat":
+                player.sendMessage(ChatColor.WHITE + "" + ChatColor.BOLD + message);
+                break;
+            case "title":
+            default:
+                player.sendTitle(ChatColor.WHITE + "" + ChatColor.BOLD + message, "", 10, 40, 10);
+                break;
+        }
+
+        if (plugin.getConfig().getBoolean("border-messages.show-in-actionbar", true) &&
+                !messageType.equals("actionbar")) {
+            new BukkitRunnable() {
+                @Override
+                public void run() {
+                    player.spigot().sendMessage(ChatMessageType.ACTION_BAR,
+                            new TextComponent(ChatColor.WHITE + "" + ChatColor.BOLD + message));
+                }
+            }.runTaskLater(plugin, 20L);
+        }
+    }
+}

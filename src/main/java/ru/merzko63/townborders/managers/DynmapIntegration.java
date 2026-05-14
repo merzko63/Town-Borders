@@ -14,7 +14,7 @@ public class DynmapIntegration {
         this.plugin = plugin;
         this.enabled = Bukkit.getPluginManager().getPlugin("dynmap") != null;
         if (enabled) {
-            plugin.getLogger().info("Dynmap найден");
+            plugin.getLogger().info("Dynmap found");
         }
     }
 
@@ -38,37 +38,42 @@ public class DynmapIntegration {
         new BukkitRunnable() {
             @Override
             public void run() {
-                Map<String, List<int[]>> worldChunks = new HashMap<>();
+                String townPrefix = "town_" + town.getId() + "_";
+
+                Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "dmarker deletearea id=" + townPrefix + "*");
 
                 for (String chunkKey : town.getChunks()) {
                     String[] parts = chunkKey.split(";");
                     if (parts.length < 3) continue;
+
                     String worldName = parts[0];
-                    int x = Integer.parseInt(parts[1]);
-                    int z = Integer.parseInt(parts[2]);
-                    worldChunks.computeIfAbsent(worldName, k -> new ArrayList<>()).add(new int[]{x, z});
-                }
+                    int chunkX = Integer.parseInt(parts[1]);
+                    int chunkZ = Integer.parseInt(parts[2]);
 
-                for (Map.Entry<String, List<int[]>> entry : worldChunks.entrySet()) {
-                    String worldName = entry.getKey();
-                    List<int[]> chunks = entry.getValue();
-                    if (chunks.isEmpty()) continue;
+                    int minX = chunkX * 16;
+                    int minZ = chunkZ * 16;
+                    int maxX = (chunkX + 1) * 16;
+                    int maxZ = (chunkZ + 1) * 16;
 
-                    int minX = chunks.stream().mapToInt(c -> c[0] * 16).min().getAsInt();
-                    int minZ = chunks.stream().mapToInt(c -> c[1] * 16).min().getAsInt();
-                    int maxX = chunks.stream().mapToInt(c -> (c[0] + 1) * 16).max().getAsInt();
-                    int maxZ = chunks.stream().mapToInt(c -> (c[1] + 1) * 16).max().getAsInt();
-
-                    String areaId = "town_" + town.getId() + "_" + worldName;
+                    String areaId = "town_" + town.getId() + "_" + worldName + "_" + chunkX + "_" + chunkZ;
                     String color = town.getColor();
 
-                    Bukkit.dispatchCommand(Bukkit.getConsoleSender(),
-                            "dmarker deletearea id=" + areaId);
-                    String command = String.format("dmarker addarea id=%s label=\"%s\" world=%s x0=%d z0=%d x1=%d z1=%d color=%s fillopacity=0.3",
-                            areaId, town.getName(), worldName, minX, minZ, maxX, maxZ, color);
+                    String corner1 = String.format("dmarker addcorner %d %d %d %s", minX, 0, minZ, worldName);
+                    String corner2 = String.format("dmarker addcorner %d %d %d %s", maxX, 0, minZ, worldName);
+                    String corner3 = String.format("dmarker addcorner %d %d %d %s", maxX, 0, maxZ, worldName);
+                    String corner4 = String.format("dmarker addcorner %d %d %d %s", minX, 0, maxZ, worldName);
 
-                    plugin.getLogger().info("Executing: " + command);
-                    Bukkit.dispatchCommand(Bukkit.getConsoleSender(), command);
+                    Bukkit.dispatchCommand(Bukkit.getConsoleSender(), corner1);
+                    Bukkit.dispatchCommand(Bukkit.getConsoleSender(), corner2);
+                    Bukkit.dispatchCommand(Bukkit.getConsoleSender(), corner3);
+                    Bukkit.dispatchCommand(Bukkit.getConsoleSender(), corner4);
+
+                    String createAreaCommand = String.format(
+                            "dmarker addarea id=%s name=%s world=%s color=%s corners=%d,%d %d,%d %d,%d %d,%d",
+                            areaId, town.getName(), worldName, color, minX, minZ, maxX, minZ, maxX, maxZ, minX, maxZ);
+
+                    plugin.getLogger().info("Executing: " + createAreaCommand);
+                    Bukkit.dispatchCommand(Bukkit.getConsoleSender(), createAreaCommand);
                 }
             }
         }.runTask(plugin);
@@ -80,18 +85,8 @@ public class DynmapIntegration {
         new BukkitRunnable() {
             @Override
             public void run() {
-                Set<String> worlds = new HashSet<>();
-                for (String chunkKey : town.getChunks()) {
-                    String[] parts = chunkKey.split(";");
-                    if (parts.length >= 1) {
-                        worlds.add(parts[0]);
-                    }
-                }
-                for (String world : worlds) {
-                    String areaId = "town_" + town.getId() + "_" + world;
-                    Bukkit.dispatchCommand(Bukkit.getConsoleSender(),
-                            "dmarker deletearea id=" + areaId);
-                }
+                String prefix = "town_" + town.getId() + "_";
+                Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "dmarker deletearea id=" + prefix + "*");
             }
         }.runTask(plugin);
     }
@@ -103,18 +98,8 @@ public class DynmapIntegration {
             @Override
             public void run() {
                 for (Town town : plugin.getTownManager().getAllTowns()) {
-                    Set<String> worlds = new HashSet<>();
-                    for (String chunkKey : town.getChunks()) {
-                        String[] parts = chunkKey.split(";");
-                        if (parts.length >= 1) {
-                            worlds.add(parts[0]);
-                        }
-                    }
-                    for (String world : worlds) {
-                        String areaId = "town_" + town.getId() + "_" + world;
-                        Bukkit.dispatchCommand(Bukkit.getConsoleSender(),
-                                "dmarker deletearea id=" + areaId);
-                    }
+                    String prefix = "town_" + town.getId() + "_";
+                    Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "dmarker deletearea id=" + prefix + "*");
                 }
             }
         }.runTask(plugin);

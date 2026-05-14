@@ -1,6 +1,6 @@
 name: TownBorders
 version: 1.0
-main: ru.merzko63.townborders.Town_Borders
+main: ru.merzko63.townborders.TownBorders
 api-version: 1.12
 
 commands:

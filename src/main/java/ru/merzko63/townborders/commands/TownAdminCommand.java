@@ -18,7 +18,7 @@ public class TownAdminCommand implements CommandExecutor {
     @Override
     public boolean onCommand(CommandSender sender, Command cmd, String label, String[] args) {
         if (!sender.hasPermission("townborders.admin")) {
-            sender.sendMessage(ChatColor.RED + "Нет прав");
+            sender.sendMessage(ChatColor.RED + plugin.getMessage("no_permission"));
             return true;
         }
 
@@ -32,7 +32,7 @@ public class TownAdminCommand implements CommandExecutor {
                 if (!(sender instanceof Player)) return true;
                 Player player = (Player) sender;
                 if (args.length < 2) {
-                    player.sendMessage(ChatColor.RED + "/townadmin addchunk <город>");
+                    player.sendMessage(ChatColor.RED + "/townadmin addchunk <town>");
                     return true;
                 }
                 Town town = plugin.getTownManager().getTownByName(args[1]);
@@ -43,9 +43,9 @@ public class TownAdminCommand implements CommandExecutor {
                     town.addChunk(chunkKey);
                     plugin.getDatabaseManager().saveChunks(town).thenRun(() ->
                             plugin.getDynmap().updateTownMarkers(town));
-                    player.sendMessage(ChatColor.GREEN + "Чанк добавлен городу " + town.getName());
+                    player.sendMessage(ChatColor.GREEN + plugin.getMessage("admin_chunk_added", town.getName()));
                 } else {
-                    player.sendMessage(ChatColor.RED + "Город не найден");
+                    player.sendMessage(ChatColor.RED + plugin.getMessage("town_not_found"));
                 }
                 break;
 
@@ -54,16 +54,17 @@ public class TownAdminCommand implements CommandExecutor {
                 Town delTown = plugin.getTownManager().getTownByName(args[1]);
                 if (delTown != null) {
                     plugin.getTownManager().deleteTown(delTown);
-                    sender.sendMessage(ChatColor.GREEN + "Город удалён");
+                    sender.sendMessage(ChatColor.GREEN + plugin.getMessage("admin_town_deleted"));
                 } else {
-                    sender.sendMessage(ChatColor.RED + "Город не найден");
+                    sender.sendMessage(ChatColor.RED + plugin.getMessage("town_not_found"));
                 }
                 break;
 
             case "reload":
                 plugin.reloadConfig();
                 plugin.getTownManager().reload();
-                sender.sendMessage(ChatColor.GREEN + "Перезагружено");
+                plugin.loadMessages();
+                sender.sendMessage(ChatColor.GREEN + plugin.getMessage("reloaded"));
                 break;
 
             default:
@@ -73,9 +74,9 @@ public class TownAdminCommand implements CommandExecutor {
     }
 
     private void sendHelp(CommandSender sender) {
-        sender.sendMessage(ChatColor.GOLD + "=== TownAdmin Commands ===");
-        sender.sendMessage(ChatColor.YELLOW + "/townadmin addchunk <город> " + ChatColor.GRAY + "- добавить чанк");
-        sender.sendMessage(ChatColor.YELLOW + "/townadmin delete <город> " + ChatColor.GRAY + "- удалить город");
-        sender.sendMessage(ChatColor.YELLOW + "/townadmin reload " + ChatColor.GRAY + "- перезагрузка");
+        sender.sendMessage(ChatColor.GOLD + "=== TownAdmin " + plugin.getMessage("commands") + " ===");
+        sender.sendMessage(ChatColor.YELLOW + "/townadmin addchunk <town> " + ChatColor.GRAY + "- " + plugin.getMessage("admin_help_addchunk"));
+        sender.sendMessage(ChatColor.YELLOW + "/townadmin delete <town> " + ChatColor.GRAY + "- " + plugin.getMessage("admin_help_delete"));
+        sender.sendMessage(ChatColor.YELLOW + "/townadmin reload " + ChatColor.GRAY + "- " + plugin.getMessage("admin_help_reload"));
     }
 }
