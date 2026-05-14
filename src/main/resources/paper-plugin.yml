@@ -1,0 +1,17 @@
+name: TownBorders
+version: 1.0
+main: ru.merzko63.townborders.Town_Borders
+api-version: 1.12
+
+commands:
+  town:
+    description: Управление городом
+  townadmin:
+    description: Админ-команды
+    permission: townborders.admin
+
+permissions:
+  townborders.admin:
+    default: op
+  townborders.create:
+    default: true

@@ -1,0 +1,14 @@
+database:
+  type: sqlite
+  mysql:
+    host: localhost
+    port: 3306
+    database: townborders
+    user: root
+    password: ""
+auto-detect-signs: true
+default-town-color: "#00FF00"
+town-colors:
+  default: "#00FF00"
+  premium: "#FFD700"
+  admin: "#FF5555"

@@ -1,0 +1,43 @@
+plugins {
+    id 'java'
+}
+
+group = 'ru.merzko63'
+version = '1.0'
+
+repositories {
+    flatDir {
+        dirs 'libs'
+    }
+}
+
+dependencies {
+    compileOnly fileTree(dir: 'libs', include: ['*.jar'])
+}
+
+def targetJavaVersion = 8
+java {
+    def javaVersion = JavaVersion.toVersion(targetJavaVersion)
+    sourceCompatibility = javaVersion
+    targetCompatibility = javaVersion
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+processResources {
+    def props = [version: version]
+    inputs.properties props
+    filteringCharset 'UTF-8'
+    filesMatching('plugin.yml') {
+        expand props
+    }
+}
+
+task buildPlugin(type: Jar) {
+    from sourceSets.main.output
+    archiveBaseName.set('Town-Borders')
+    archiveVersion.set(version)
+    destinationDirectory.set(file('build/libs'))
+}
