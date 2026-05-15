@@ -25,7 +25,7 @@ public class DatabaseManager {
                 String db = plugin.getConfig().getString("database.mysql.database");
                 String user = plugin.getConfig().getString("database.mysql.user");
                 String pass = plugin.getConfig().getString("database.mysql.password");
-                connection = DriverManager.getConnection("jdbc:mysql://" + host + ":" + port + "/" + db, user, pass);
+                connection = DriverManager.getConnection("jdbc:mysql://" + host + ":" + port + "/" + db + "?useSSL=false", user, pass);
             } else {
                 connection = DriverManager.getConnection("jdbc:sqlite:" + plugin.getDataFolder() + "/towns.db");
             }
@@ -54,7 +54,24 @@ public class DatabaseManager {
                 ResultSet rs = ps.getGeneratedKeys();
                 return rs.next() ? rs.getInt(1) : -1;
             } catch (SQLException e) {
+                e.printStackTrace();
                 return -1;
+            }
+        });
+    }
+
+    public CompletableFuture<Void> updateTownColor(int townId, String newColor) {
+        return CompletableFuture.runAsync(() -> {
+            try {
+                PreparedStatement ps = connection.prepareStatement("UPDATE towns SET color = ? WHERE id = ?");
+                ps.setString(1, newColor);
+                ps.setInt(2, townId);
+                ps.executeUpdate();
+                ps.close();
+                plugin.getLogger().info("Updated color for town ID " + townId + " to " + newColor);
+            } catch (SQLException e) {
+                plugin.getLogger().severe("Failed to update town color: " + e.getMessage());
+                e.printStackTrace();
             }
         });
     }
@@ -73,6 +90,8 @@ public class DatabaseManager {
                     loadChunks(town);
                     list.add(town);
                 }
+                rs.close();
+                ps.close();
             } catch (SQLException e) {
                 e.printStackTrace();
             }
@@ -88,6 +107,8 @@ public class DatabaseManager {
             while (rs.next()) {
                 town.addChunk(rs.getString("world") + ";" + rs.getInt("x") + ";" + rs.getInt("z"));
             }
+            rs.close();
+            ps.close();
         } catch (SQLException e) {
             e.printStackTrace();
         }
@@ -96,7 +117,10 @@ public class DatabaseManager {
     public CompletableFuture<Void> saveChunks(Town town) {
         return CompletableFuture.runAsync(() -> {
             try {
-                connection.prepareStatement("DELETE FROM town_chunks WHERE town_id=" + town.getId()).executeUpdate();
+                PreparedStatement deleteStmt = connection.prepareStatement("DELETE FROM town_chunks WHERE town_id=" + town.getId());
+                deleteStmt.executeUpdate();
+                deleteStmt.close();
+
                 PreparedStatement ps = connection.prepareStatement("INSERT INTO town_chunks (town_id, world, x, z) VALUES (?,?,?,?)");
                 for (String chunk : town.getChunks()) {
                     String[] parts = chunk.split(";");
@@ -107,6 +131,7 @@ public class DatabaseManager {
                     ps.addBatch();
                 }
                 ps.executeBatch();
+                ps.close();
             } catch (SQLException e) {
                 e.printStackTrace();
             }
@@ -116,7 +141,9 @@ public class DatabaseManager {
     public CompletableFuture<Void> deleteTown(int id) {
         return CompletableFuture.runAsync(() -> {
             try {
-                connection.prepareStatement("DELETE FROM towns WHERE id=" + id).executeUpdate();
+                PreparedStatement ps = connection.prepareStatement("DELETE FROM towns WHERE id=" + id);
+                ps.executeUpdate();
+                ps.close();
             } catch (SQLException e) {
                 e.printStackTrace();
             }
@@ -125,7 +152,7 @@ public class DatabaseManager {
 
     public void close() {
         try {
-            if (connection != null) connection.close();
+            if (connection != null && !connection.isClosed()) connection.close();
         } catch (SQLException e) {
             e.printStackTrace();
         }

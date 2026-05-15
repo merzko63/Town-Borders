@@ -33,6 +33,9 @@ database:
 # Dynmap settings
 dynmap:
   enabled: true
+  suppress-logs: true
+  # Opacity for town area borders on dynmap (0.0 = transparent, 1.0 = solid)
+  area-opacity: 0.3
 
 # Auto-detect town signs ([City] or [Town])
 auto-detect-signs: true
@@ -41,12 +44,23 @@ auto-detect-signs: true
 border-messages:
   # Enable/disable border messages
   enabled: true
-  
+
   # Type of message: "title", "actionbar", or "chat"
   # title - shows big text in center of screen (white bold)
   # actionbar - shows text above hotbar
   # chat - shows in chat
   type: "title"
-  
+
+  # Title settings
+  title-fade-in: 10
+  title-show: 40
+  title-fade-out: 10
+
   # Also show in actionbar after title (only works with type "title")
   show-in-actionbar: true
+
+# Town list format
+town-list-format:
+  header: "&6=== All Towns ==="
+  footer: "&7Total: {total} towns"
+  line: "&7- &{color}{name}"

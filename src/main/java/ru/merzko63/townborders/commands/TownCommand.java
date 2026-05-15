@@ -13,6 +13,7 @@ import ru.merzko63.townborders.models.Town;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.stream.Collectors;
 
 public class TownCommand implements CommandExecutor, TabCompleter {
     private final TownBorders plugin;
@@ -30,7 +31,16 @@ public class TownCommand implements CommandExecutor, TabCompleter {
 
     @Override
     public boolean onCommand(CommandSender sender, Command cmd, String label, String[] args) {
-        if (!(sender instanceof Player)) return true;
+        if (!(sender instanceof Player)) {
+            // Console support for list command
+            if (args.length > 0 && args[0].equalsIgnoreCase("list")) {
+                showTownList(sender);
+                return true;
+            }
+            sender.sendMessage(ChatColor.RED + "This command can only be used by players!");
+            return true;
+        }
+
         Player player = (Player) sender;
 
         if (args.length == 0) {
@@ -46,19 +56,20 @@ public class TownCommand implements CommandExecutor, TabCompleter {
                     return true;
                 }
 
-                if (plugin.getTownManager().getTownByPlayer(player.getUniqueId()) != null) {
-                    player.sendMessage(ChatColor.RED + plugin.getMessage("already_in_town"));
-                    return true;
-                }
-
                 if (plugin.getTownManager().getTownByName(args[1]) != null) {
                     player.sendMessage(ChatColor.RED + plugin.getMessage("town_exists"));
                     return true;
                 }
 
                 String color = args.length >= 3 ? args[2] : plugin.getConfig().getString("default-town-color", "#00FF00");
-                if (!color.startsWith("#") && !color.isEmpty()) {
+
+                if (!color.startsWith("#") && !color.isEmpty() && !color.matches("^[0-9A-Fa-f]{6}$")) {
                     color = "#" + color;
+                }
+
+                if (!color.matches("^#[0-9A-Fa-f]{6}$")) {
+                    player.sendMessage(ChatColor.RED + "Invalid color format! Use hex format like #FF0000 or FF0000");
+                    return true;
                 }
 
                 final String finalColor = color;
@@ -105,6 +116,26 @@ public class TownCommand implements CommandExecutor, TabCompleter {
                 plugin.getTownManager().removeChunk(player, player.getLocation().getChunk(), unclaimTown);
                 break;
 
+            case "unclaimall":
+                Town unclaimAllTown = plugin.getTownManager().getTownByPlayer(player.getUniqueId());
+                if (unclaimAllTown == null) {
+                    player.sendMessage(ChatColor.RED + plugin.getMessage("town_not_found"));
+                    return true;
+                }
+                if (!unclaimAllTown.getOwner().equals(player.getUniqueId())) {
+                    player.sendMessage(ChatColor.RED + plugin.getMessage("not_owner"));
+                    return true;
+                }
+                int chunksCount = unclaimAllTown.getChunks().size();
+                List<String> chunksToRemove = new ArrayList<>(unclaimAllTown.getChunks());
+                for (String chunk : chunksToRemove) {
+                    unclaimAllTown.removeChunk(chunk);
+                    plugin.getDatabaseManager().saveChunks(unclaimAllTown);
+                    plugin.getDynmap().removeChunkMarker(unclaimAllTown, chunk);
+                }
+                player.sendMessage(ChatColor.GREEN + "Removed " + chunksCount + " chunks from " + unclaimAllTown.getName());
+                break;
+
             case "info":
                 Town town = null;
                 if (args.length >= 2) {
@@ -120,7 +151,11 @@ public class TownCommand implements CommandExecutor, TabCompleter {
                 player.sendMessage(ChatColor.GRAY + plugin.getMessage("owner") + ": " + ChatColor.WHITE +
                         Bukkit.getOfflinePlayer(town.getOwner()).getName());
                 player.sendMessage(ChatColor.GRAY + plugin.getMessage("chunks_count") + ": " + ChatColor.WHITE + town.getChunks().size());
-                player.sendMessage(ChatColor.GRAY + plugin.getMessage("color") + ": " + town.getColor());
+                player.sendMessage(ChatColor.GRAY + plugin.getMessage("color") + ": " + ChatColor.WHITE + town.getColor());
+                break;
+
+            case "list":
+                showTownList(player);
                 break;
 
             default:
@@ -129,11 +164,58 @@ public class TownCommand implements CommandExecutor, TabCompleter {
         return true;
     }
 
+    private void showTownList(CommandSender sender) {
+        List<Town> towns = plugin.getTownManager().getAllTowns();
+
+        if (towns.isEmpty()) {
+            sender.sendMessage(ChatColor.YELLOW + "No towns created yet!");
+            return;
+        }
+
+        String header = plugin.getConfig().getString("town-list-format.header", "&6=== All Towns ===");
+        String footer = plugin.getConfig().getString("town-list-format.footer", "&7Total: {total} towns");
+        String lineFormat = plugin.getConfig().getString("town-list-format.line", "&7- &{color}{name} &7(Chunks: {chunks})");
+
+        sender.sendMessage(ChatColor.translateAlternateColorCodes('&', header));
+
+        for (Town town : towns) {
+            String colorCode = town.getColor();
+            // Convert hex color to closest Minecraft color code for display
+            String mcColor = getMinecraftColorFromHex(colorCode);
+
+            String line = lineFormat
+                    .replace("{name}", town.getName())
+                    .replace("{color}", mcColor)
+                    .replace("{chunks}", String.valueOf(town.getChunks().size()))
+                    .replace("{owner}", Bukkit.getOfflinePlayer(town.getOwner()).getName());
+
+            sender.sendMessage(ChatColor.translateAlternateColorCodes('&', line));
+        }
+
+        String footerMsg = footer.replace("{total}", String.valueOf(towns.size()));
+        sender.sendMessage(ChatColor.translateAlternateColorCodes('&', footerMsg));
+    }
+
+    private String getMinecraftColorFromHex(String hex) {
+        // Simple mapping for common colors
+        switch(hex.toLowerCase()) {
+            case "#00ff00": return "a";
+            case "#ffd700": return "6";
+            case "#ff5555": return "c";
+            case "#00aaff": return "b";
+            case "#ff00aa": return "d";
+            case "#aaff00": return "a";
+            case "#ffaa00": return "6";
+            case "#aa00ff": return "5";
+            default: return "f";
+        }
+    }
+
     @Override
     public List<String> onTabComplete(CommandSender sender, Command cmd, String label, String[] args) {
         List<String> result = new ArrayList<>();
         if (args.length == 1) {
-            String[] commands = {"create", "claim", "unclaim", "info"};
+            String[] commands = {"create", "claim", "unclaim", "unclaimall", "info", "list"};
             for (String c : commands) {
                 if (c.startsWith(args[0].toLowerCase())) {
                     result.add(c);
@@ -149,7 +231,8 @@ public class TownCommand implements CommandExecutor, TabCompleter {
         }
         if (args.length == 3 && args[0].equalsIgnoreCase("create")) {
             for (String c : availableColors) {
-                if (c.startsWith(args[2])) {
+                String cleanColor = c.startsWith("#") ? c : "#" + c;
+                if (cleanColor.toLowerCase().startsWith(args[2].toLowerCase()) || c.toLowerCase().startsWith(args[2].toLowerCase())) {
                     result.add(c);
                 }
             }
@@ -162,6 +245,8 @@ public class TownCommand implements CommandExecutor, TabCompleter {
         player.sendMessage(ChatColor.YELLOW + "/town create <name> [color] " + ChatColor.GRAY + "- " + plugin.getMessage("help_create"));
         player.sendMessage(ChatColor.YELLOW + "/town claim <name> " + ChatColor.GRAY + "- " + plugin.getMessage("help_claim"));
         player.sendMessage(ChatColor.YELLOW + "/town unclaim <name> " + ChatColor.GRAY + "- " + plugin.getMessage("help_unclaim"));
+        player.sendMessage(ChatColor.YELLOW + "/town unclaimall " + ChatColor.GRAY + "- Remove all chunks from your town");
         player.sendMessage(ChatColor.YELLOW + "/town info [name] " + ChatColor.GRAY + "- " + plugin.getMessage("help_info"));
+        player.sendMessage(ChatColor.YELLOW + "/town list " + ChatColor.GRAY + "- List all towns");
     }
 }

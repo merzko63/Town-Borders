@@ -21,11 +21,14 @@ public class TownManager {
 
     private void load() {
         plugin.getDatabaseManager().getAllTowns().thenAccept(list -> {
+            towns.clear();
+            chunkOwner.clear();
             for (Town town : list) {
                 towns.put(town.getId(), town);
                 for (String chunk : town.getChunks()) {
                     chunkOwner.put(chunk, town.getId());
                 }
+                plugin.getLogger().info("Loaded town: " + town.getName() + " (ID: " + town.getId() + ")");
             }
             Bukkit.getScheduler().runTask(plugin, () -> plugin.getDynmap().updateAllMarkers());
             plugin.getLogger().info("Loaded " + towns.size() + " towns");
@@ -40,10 +43,14 @@ public class TownManager {
     }
 
     public Town getTownByPlayer(UUID uuid) {
-        return towns.values().stream()
-                .filter(t -> t.getOwner().equals(uuid) || t.isMember(uuid.toString()))
+        Town result = towns.values().stream()
+                .filter(t -> t.getOwner().equals(uuid))
                 .findFirst()
                 .orElse(null);
+        if (result != null) {
+            plugin.getLogger().info("getTownByPlayer: " + uuid + " -> " + result.getName());
+        }
+        return result;
     }
 
     public Town getTownByChunk(Chunk chunk) {
@@ -53,11 +60,8 @@ public class TownManager {
     }
 
     public void createTown(Player player, String name, String color, Consumer<Boolean> callback) {
-        if (getTownByPlayer(player.getUniqueId()) != null) {
-            callback.accept(false);
-            return;
-        }
         if (getTownByName(name) != null) {
+            plugin.getLogger().warning("Town name already exists: " + name);
             callback.accept(false);
             return;
         }
@@ -70,8 +74,10 @@ public class TownManager {
                     plugin.getDynmap().updateAllMarkers();
                     callback.accept(true);
                 });
+                plugin.getLogger().info("Created town: " + name + " (ID: " + id + ")");
             } else {
                 Bukkit.getScheduler().runTask(plugin, () -> callback.accept(false));
+                plugin.getLogger().severe("Failed to create town: " + name);
             }
         });
     }
@@ -95,7 +101,7 @@ public class TownManager {
         player.sendMessage(plugin.getMessage("chunk_added", town.getName()));
 
         plugin.getDatabaseManager().saveChunks(town).thenRun(() -> {
-            Bukkit.getScheduler().runTask(plugin, () -> plugin.getDynmap().updateTownMarkers(town));
+            Bukkit.getScheduler().runTask(plugin, () -> plugin.getDynmap().addChunkMarker(town, chunkKey));
         });
     }
 
@@ -112,11 +118,12 @@ public class TownManager {
         player.sendMessage(plugin.getMessage("chunk_removed", town.getName()));
 
         plugin.getDatabaseManager().saveChunks(town).thenRun(() -> {
-            Bukkit.getScheduler().runTask(plugin, () -> plugin.getDynmap().updateTownMarkers(town));
+            Bukkit.getScheduler().runTask(plugin, () -> plugin.getDynmap().removeChunkMarker(town, chunkKey));
         });
     }
 
     public void deleteTown(Town town) {
+        plugin.getLogger().info("Deleting town: " + town.getName() + " (ID: " + town.getId() + ")");
         for (String chunk : town.getChunks()) {
             chunkOwner.remove(chunk);
         }
@@ -124,6 +131,13 @@ public class TownManager {
         plugin.getDatabaseManager().deleteTown(town.getId()).thenRun(() -> {
             Bukkit.getScheduler().runTask(plugin, () -> plugin.getDynmap().cleanupTown(town));
         });
+    }
+
+    public void deleteTownByName(String name) {
+        Town town = getTownByName(name);
+        if (town != null) {
+            deleteTown(town);
+        }
     }
 
     public List<Town> getAllTowns() {

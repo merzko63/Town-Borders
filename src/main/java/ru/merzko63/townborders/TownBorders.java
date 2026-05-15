@@ -2,7 +2,6 @@ package ru.merzko63.townborders;
 
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
-import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.java.JavaPlugin;
 import ru.merzko63.townborders.commands.TownCommand;
@@ -13,7 +12,6 @@ import ru.merzko63.townborders.models.SignListener;
 import ru.merzko63.townborders.managers.TownManager;
 import ru.merzko63.townborders.models.TownBorderListener;
 
-import java.io.File;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;

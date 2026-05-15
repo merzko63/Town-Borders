@@ -4,76 +4,117 @@ import org.bukkit.Bukkit;
 import org.bukkit.scheduler.BukkitRunnable;
 import ru.merzko63.townborders.TownBorders;
 import ru.merzko63.townborders.models.Town;
-import java.util.*;
+
+import java.util.logging.Filter;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
 
 public class DynmapIntegration {
     private final TownBorders plugin;
     private final boolean enabled;
+    private final Logger dynmapLogger;
 
     public DynmapIntegration(TownBorders plugin) {
         this.plugin = plugin;
         this.enabled = Bukkit.getPluginManager().getPlugin("dynmap") != null;
+        this.dynmapLogger = enabled ? Bukkit.getPluginManager().getPlugin("dynmap").getLogger() : null;
+
         if (enabled) {
             plugin.getLogger().info("Dynmap found");
+            suppressLogging();
         }
     }
 
-    public void updateAllMarkers() {
-        if (!enabled) return;
+    private void suppressLogging() {
+        if (dynmapLogger == null) return;
+        Filter oldFilter = dynmapLogger.getFilter();
+        dynmapLogger.setFilter(new Filter() {
+            @Override
+            public boolean isLoggable(LogRecord record) {
+                String message = record.getMessage();
+                if (message != null) {
+                    if (message.contains("Error creating area") ||
+                            message.contains("area not found") ||
+                            message.contains("Added corner") ||
+                            message.contains("Deleted area") ||
+                            message.contains("Added area")) {
+                        return false;
+                    }
+                }
+                return oldFilter != null ? oldFilter.isLoggable(record) : true;
+            }
+        });
+    }
 
+    private void sendDynmapCommand(String command) {
+        if (!enabled) return;
+        Bukkit.dispatchCommand(Bukkit.getConsoleSender(), command);
+    }
+
+    public void updateAllMarkers() {
+        return;
+    }
+
+    private void createMarkerDirect(Town town, String chunkKey) {
+        String[] parts = chunkKey.split(";");
+        if (parts.length < 3) return;
+
+        String worldName = parts[0];
+        int chunkX = Integer.parseInt(parts[1]);
+        int chunkZ = Integer.parseInt(parts[2]);
+
+        int minX = chunkX * 16;
+        int minZ = chunkZ * 16;
+        int maxX = (chunkX + 1) * 16;
+        int maxZ = (chunkZ + 1) * 16;
+
+        String areaId = "town_" + town.getId() + "_" + worldName + "_" + chunkX + "_" + chunkZ;
+        String color = town.getColor();
+        String dynmapColor = color.startsWith("#") ? color.substring(1) : color;
+        double opacity = plugin.getConfig().getDouble("dynmap.area-opacity", 0.3);
+
+        sendDynmapCommand(String.format("dmarker addcorner %d %d %d %s", minX, 0, minZ, worldName));
+        sendDynmapCommand(String.format("dmarker addcorner %d %d %d %s", maxX, 0, minZ, worldName));
+        sendDynmapCommand(String.format("dmarker addcorner %d %d %d %s", maxX, 0, maxZ, worldName));
+        sendDynmapCommand(String.format("dmarker addcorner %d %d %d %s", minX, 0, maxZ, worldName));
+
+        String createAreaCommand = String.format(
+                "dmarker addarea id:%s label:%s world:%s color:%s fillcolor:%s opacity:%f",
+                areaId, town.getName(), worldName, dynmapColor, dynmapColor, opacity);
+
+        sendDynmapCommand(createAreaCommand);
+    }
+
+    public void addChunkMarker(Town town, String chunkKey) {
+        if (!enabled) return;
         new BukkitRunnable() {
             @Override
             public void run() {
-                cleanup();
-                for (Town town : plugin.getTownManager().getAllTowns()) {
-                    updateTownMarkers(town);
-                }
+                createMarkerDirect(town, chunkKey);
+            }
+        }.runTask(plugin);
+    }
+
+    public void removeChunkMarker(Town town, String chunkKey) {
+        if (!enabled) return;
+        new BukkitRunnable() {
+            @Override
+            public void run() {
+                String[] parts = chunkKey.split(";");
+                if (parts.length < 3) return;
+                String areaId = "town_" + town.getId() + "_" + parts[0] + "_" + parts[1] + "_" + parts[2];
+                sendDynmapCommand("dmarker deletearea id=" + areaId);
             }
         }.runTask(plugin);
     }
 
     public void updateTownMarkers(Town town) {
         if (!enabled) return;
-
         new BukkitRunnable() {
             @Override
             public void run() {
-                String townPrefix = "town_" + town.getId() + "_";
-
-                Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "dmarker deletearea id=" + townPrefix + "*");
-
                 for (String chunkKey : town.getChunks()) {
-                    String[] parts = chunkKey.split(";");
-                    if (parts.length < 3) continue;
-
-                    String worldName = parts[0];
-                    int chunkX = Integer.parseInt(parts[1]);
-                    int chunkZ = Integer.parseInt(parts[2]);
-
-                    int minX = chunkX * 16;
-                    int minZ = chunkZ * 16;
-                    int maxX = (chunkX + 1) * 16;
-                    int maxZ = (chunkZ + 1) * 16;
-
-                    String areaId = "town_" + town.getId() + "_" + worldName + "_" + chunkX + "_" + chunkZ;
-                    String color = town.getColor();
-
-                    String corner1 = String.format("dmarker addcorner %d %d %d %s", minX, 0, minZ, worldName);
-                    String corner2 = String.format("dmarker addcorner %d %d %d %s", maxX, 0, minZ, worldName);
-                    String corner3 = String.format("dmarker addcorner %d %d %d %s", maxX, 0, maxZ, worldName);
-                    String corner4 = String.format("dmarker addcorner %d %d %d %s", minX, 0, maxZ, worldName);
-
-                    Bukkit.dispatchCommand(Bukkit.getConsoleSender(), corner1);
-                    Bukkit.dispatchCommand(Bukkit.getConsoleSender(), corner2);
-                    Bukkit.dispatchCommand(Bukkit.getConsoleSender(), corner3);
-                    Bukkit.dispatchCommand(Bukkit.getConsoleSender(), corner4);
-
-                    String createAreaCommand = String.format(
-                            "dmarker addarea id=%s name=%s world=%s color=%s corners=%d,%d %d,%d %d,%d %d,%d",
-                            areaId, town.getName(), worldName, color, minX, minZ, maxX, minZ, maxX, maxZ, minX, maxZ);
-
-                    plugin.getLogger().info("Executing: " + createAreaCommand);
-                    Bukkit.dispatchCommand(Bukkit.getConsoleSender(), createAreaCommand);
+                    createMarkerDirect(town, chunkKey);
                 }
             }
         }.runTask(plugin);
@@ -81,25 +122,26 @@ public class DynmapIntegration {
 
     public void cleanupTown(Town town) {
         if (!enabled) return;
-
         new BukkitRunnable() {
             @Override
             public void run() {
-                String prefix = "town_" + town.getId() + "_";
-                Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "dmarker deletearea id=" + prefix + "*");
+                for (String chunkKey : town.getChunks()) {
+                    String[] parts = chunkKey.split(";");
+                    if (parts.length < 3) continue;
+                    String areaId = "town_" + town.getId() + "_" + parts[0] + "_" + parts[1] + "_" + parts[2];
+                    sendDynmapCommand("dmarker deletearea id=" + areaId);
+                }
             }
         }.runTask(plugin);
     }
 
     public void cleanup() {
         if (!enabled) return;
-
         new BukkitRunnable() {
             @Override
             public void run() {
                 for (Town town : plugin.getTownManager().getAllTowns()) {
-                    String prefix = "town_" + town.getId() + "_";
-                    Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "dmarker deletearea id=" + prefix + "*");
+                    cleanupTown(town);
                 }
             }
         }.runTask(plugin);

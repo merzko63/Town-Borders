@@ -54,29 +54,36 @@ public class TownBorderListener implements Listener {
                 plugin.getMessage("enter_town", townName) :
                 plugin.getMessage("exit_town", townName);
 
-        switch (messageType.toLowerCase()) {
-            case "actionbar":
-                player.spigot().sendMessage(ChatMessageType.ACTION_BAR,
-                        new TextComponent(ChatColor.WHITE + "" + ChatColor.BOLD + message));
-                break;
-            case "chat":
-                player.sendMessage(ChatColor.WHITE + "" + ChatColor.BOLD + message);
-                break;
-            case "title":
-            default:
-                player.sendTitle(ChatColor.WHITE + "" + ChatColor.BOLD + message, "", 10, 40, 10);
-                break;
+        boolean titleEnabled = plugin.getConfig().getBoolean("border-messages.title-enabled", true);
+        boolean actionbarEnabled = plugin.getConfig().getBoolean("border-messages.actionbar-enabled", true);
+
+        String coloredMessage = ChatColor.WHITE + "" + ChatColor.BOLD + message;
+
+        if (titleEnabled) {
+            switch (messageType.toLowerCase()) {
+                case "title":
+                default:
+                    player.sendTitle(coloredMessage, "", 10, 40, 10);
+                    break;
+                case "chat":
+                    player.sendMessage(coloredMessage);
+                    break;
+            }
         }
 
-        if (plugin.getConfig().getBoolean("border-messages.show-in-actionbar", true) &&
-                !messageType.equals("actionbar")) {
-            new BukkitRunnable() {
-                @Override
-                public void run() {
-                    player.spigot().sendMessage(ChatMessageType.ACTION_BAR,
-                            new TextComponent(ChatColor.WHITE + "" + ChatColor.BOLD + message));
-                }
-            }.runTaskLater(plugin, 20L);
+        if (actionbarEnabled) {
+            if (messageType.equalsIgnoreCase("actionbar")) {
+                player.spigot().sendMessage(ChatMessageType.ACTION_BAR, new TextComponent(coloredMessage));
+            } else if (titleEnabled && plugin.getConfig().getBoolean("border-messages.show-in-actionbar", true)) {
+                new BukkitRunnable() {
+                    @Override
+                    public void run() {
+                        player.spigot().sendMessage(ChatMessageType.ACTION_BAR, new TextComponent(coloredMessage));
+                    }
+                }.runTaskLater(plugin, 20L);
+            } else if (!titleEnabled) {
+                player.spigot().sendMessage(ChatMessageType.ACTION_BAR, new TextComponent(coloredMessage));
+            }
         }
     }
 }

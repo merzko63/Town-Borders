@@ -8,7 +8,6 @@ public class Town {
     private int id;
     private String name;
     private UUID owner;
-    private Set<String> members;
     private Set<String> chunks;
     private String color;
     private long createdAt;
@@ -17,7 +16,6 @@ public class Town {
         this.id = id;
         this.name = name;
         this.owner = owner;
-        this.members = new HashSet<>();
         this.chunks = new HashSet<>();
         this.color = color;
         this.createdAt = System.currentTimeMillis();
@@ -29,8 +27,6 @@ public class Town {
     public void setName(String name) { this.name = name; }
     public UUID getOwner() { return owner; }
     public void setOwner(UUID owner) { this.owner = owner; }
-    public Set<String> getMembers() { return members; }
-    public void setMembers(Set<String> members) { this.members = members; }
     public Set<String> getChunks() { return chunks; }
     public void setChunks(Set<String> chunks) { this.chunks = chunks; }
     public String getColor() { return color; }
@@ -41,7 +37,4 @@ public class Town {
     public void addChunk(String chunk) { chunks.add(chunk); }
     public void removeChunk(String chunk) { chunks.remove(chunk); }
     public boolean hasChunk(String chunk) { return chunks.contains(chunk); }
-    public void addMember(String uuid) { members.add(uuid); }
-    public void removeMember(String uuid) { members.remove(uuid); }
-    public boolean isMember(String uuid) { return members.contains(uuid); }
 }
