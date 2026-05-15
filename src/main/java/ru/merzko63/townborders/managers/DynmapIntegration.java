@@ -71,16 +71,14 @@ public class DynmapIntegration {
         String areaId = "town_" + town.getId() + "_" + worldName + "_" + chunkX + "_" + chunkZ;
         String color = town.getColor();
         String dynmapColor = color.startsWith("#") ? color.substring(1) : color;
-        double opacity = plugin.getConfig().getDouble("dynmap.area-opacity", 0.3);
-
+        sendDynmapCommand("dmarker deletearea id=" + areaId);
         sendDynmapCommand(String.format("dmarker addcorner %d %d %d %s", minX, 0, minZ, worldName));
         sendDynmapCommand(String.format("dmarker addcorner %d %d %d %s", maxX, 0, minZ, worldName));
         sendDynmapCommand(String.format("dmarker addcorner %d %d %d %s", maxX, 0, maxZ, worldName));
         sendDynmapCommand(String.format("dmarker addcorner %d %d %d %s", minX, 0, maxZ, worldName));
-
         String createAreaCommand = String.format(
-                "dmarker addarea id:%s label:%s world:%s color:%s fillcolor:%s opacity:%f",
-                areaId, town.getName(), worldName, dynmapColor, dynmapColor, opacity);
+                "dmarker addarea id:%s label:%s world:%s color:%s fillcolor:%s",
+                areaId, town.getName(), worldName, dynmapColor, dynmapColor);
 
         sendDynmapCommand(createAreaCommand);
     }

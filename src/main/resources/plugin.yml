@@ -1,17 +1,21 @@
 name: TownBorders
-version: 1.0
+version: '1.0'
 main: ru.merzko63.townborders.TownBorders
-api-version: 1.12
+api-version: '1.20'
 
 commands:
   town:
-    description: Управление городом
-  townadmin:
-    description: Админ-команды
-    permission: townborders.admin
+    description: "Town management commands"
+    usage: "/town <create|claim|unclaim|info|list|addchunk|removechunk|delete|reload>"
+    permission: townborders.user
 
 permissions:
   townborders.admin:
+    description: "Admin access to TownBorders"
     default: op
+  townborders.user:
+    description: "User access to TownBorders"
+    default: true
   townborders.create:
+    description: "Create towns"
     default: true

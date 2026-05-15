@@ -5,7 +5,6 @@ import org.bukkit.ChatColor;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.java.JavaPlugin;
 import ru.merzko63.townborders.commands.TownCommand;
-import ru.merzko63.townborders.commands.TownAdminCommand;
 import ru.merzko63.townborders.managers.DatabaseManager;
 import ru.merzko63.townborders.managers.DynmapIntegration;
 import ru.merzko63.townborders.models.SignListener;
@@ -48,16 +47,14 @@ public class TownBorders extends JavaPlugin {
             getLogger().info("Border messages enabled!");
         }
 
+        TownCommand townCommand = new TownCommand(this);
         if (getCommand("town") != null) {
-            getCommand("town").setExecutor(new TownCommand(this));
-        }
-        if (getCommand("townadmin") != null) {
-            getCommand("townadmin").setExecutor(new TownAdminCommand(this));
+            getCommand("town").setExecutor(townCommand);
+            getCommand("town").setTabCompleter(townCommand);
         }
 
-        Bukkit.getConsoleSender().sendMessage("§a[TownBorders] Plugin enabled with Dynmap support! Language: " + currentLanguage);
+        Bukkit.getConsoleSender().sendMessage("§a[TownBorders] Plugin enabled! Language: " + currentLanguage);
     }
-
     @Override
     public void onDisable() {
         if (dynmap != null) dynmap.cleanup();

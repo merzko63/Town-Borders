@@ -35,7 +35,8 @@ public class TownBorderListener implements Listener {
         String lastTownName = lastTown.get(uuid);
 
         long now = System.currentTimeMillis();
-        if (messageCooldown.containsKey(uuid) && messageCooldown.get(uuid) + 3000 > now) return;
+        long cooldown = plugin.getConfig().getLong("border-messages.cooldown", 3000);
+        if (messageCooldown.containsKey(uuid) && messageCooldown.get(uuid) + cooldown > now) return;
 
         if (currentTownName != null && !currentTownName.equals(lastTownName)) {
             lastTown.put(uuid, currentTownName);
@@ -50,20 +51,32 @@ public class TownBorderListener implements Listener {
 
     private void sendBorderMessage(Player player, String type, String townName) {
         String messageType = plugin.getConfig().getString("border-messages.type", "title");
-        String message = type.equals("enter") ?
-                plugin.getMessage("enter_town", townName) :
-                plugin.getMessage("exit_town", townName);
-
         boolean titleEnabled = plugin.getConfig().getBoolean("border-messages.title-enabled", true);
         boolean actionbarEnabled = plugin.getConfig().getBoolean("border-messages.actionbar-enabled", true);
+        boolean showInActionbarAfterTitle = plugin.getConfig().getBoolean("border-messages.show-in-actionbar", true);
 
-        String coloredMessage = ChatColor.WHITE + "" + ChatColor.BOLD + message;
+        int titleFadeIn = plugin.getConfig().getInt("border-messages.title-fade-in", 10);
+        int titleShow = plugin.getConfig().getInt("border-messages.title-show", 40);
+        int titleFadeOut = plugin.getConfig().getInt("border-messages.title-fade-out", 10);
+
+        String message;
+        String configMessage = plugin.getConfig().getString("border-messages." + type + "_message");
+
+        if (configMessage != null && !configMessage.isEmpty()) {
+            message = configMessage.replace("{0}", townName);
+        } else {
+            message = type.equals("enter") ?
+                    plugin.getMessage("enter_town", townName) :
+                    plugin.getMessage("exit_town", townName);
+        }
+
+        String coloredMessage = ChatColor.translateAlternateColorCodes('&', message);
 
         if (titleEnabled) {
             switch (messageType.toLowerCase()) {
                 case "title":
                 default:
-                    player.sendTitle(coloredMessage, "", 10, 40, 10);
+                    player.sendTitle(coloredMessage, "", titleFadeIn, titleShow, titleFadeOut);
                     break;
                 case "chat":
                     player.sendMessage(coloredMessage);
@@ -74,13 +87,14 @@ public class TownBorderListener implements Listener {
         if (actionbarEnabled) {
             if (messageType.equalsIgnoreCase("actionbar")) {
                 player.spigot().sendMessage(ChatMessageType.ACTION_BAR, new TextComponent(coloredMessage));
-            } else if (titleEnabled && plugin.getConfig().getBoolean("border-messages.show-in-actionbar", true)) {
+            } else if (titleEnabled && showInActionbarAfterTitle) {
+                long actionbarDelay = plugin.getConfig().getLong("border-messages.actionbar-delay", 20L);
                 new BukkitRunnable() {
                     @Override
                     public void run() {
                         player.spigot().sendMessage(ChatMessageType.ACTION_BAR, new TextComponent(coloredMessage));
                     }
-                }.runTaskLater(plugin, 20L);
+                }.runTaskLater(plugin, actionbarDelay);
             } else if (!titleEnabled) {
                 player.spigot().sendMessage(ChatMessageType.ACTION_BAR, new TextComponent(coloredMessage));
             }

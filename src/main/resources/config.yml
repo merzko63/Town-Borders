@@ -34,8 +34,6 @@ database:
 dynmap:
   enabled: true
   suppress-logs: true
-  # Opacity for town area borders on dynmap (0.0 = transparent, 1.0 = solid)
-  area-opacity: 0.3
 
 # Auto-detect town signs ([City] or [Town])
 auto-detect-signs: true
@@ -45,11 +43,25 @@ border-messages:
   # Enable/disable border messages
   enabled: true
 
+  # Cooldown between messages in milliseconds (3000 = 3 seconds)
+  cooldown: 3000
+
   # Type of message: "title", "actionbar", or "chat"
-  # title - shows big text in center of screen (white bold)
+  # title - shows big text in center of screen
   # actionbar - shows text above hotbar
   # chat - shows in chat
   type: "title"
+
+  # Enable/disable title messages
+  title-enabled: true
+
+  # Enable/disable actionbar messages
+  actionbar-enabled: true
+
+  # Custom messages (use {0} for town name)
+  # If not specified, falls back to language file messages
+  enter_message: "&f&lWelcome to {0}"
+  exit_message: "&f&lLeaving {0}"
 
   # Title settings
   title-fade-in: 10
@@ -58,6 +70,9 @@ border-messages:
 
   # Also show in actionbar after title (only works with type "title")
   show-in-actionbar: true
+
+  # Delay in ticks before actionbar appears after title (20 ticks = 1 second)
+  actionbar-delay: 20
 
 # Town list format
 town-list-format:
