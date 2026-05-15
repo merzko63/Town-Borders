@@ -1,3 +1,4 @@
+// TownCommand.java
 package ru.merzko63.townborders.commands;
 
 import org.bukkit.Bukkit;
@@ -13,6 +14,7 @@ import ru.merzko63.townborders.models.Town;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.stream.Collectors;
 
 public class TownCommand implements CommandExecutor, TabCompleter {
     private final TownBorders plugin;
@@ -151,12 +153,20 @@ public class TownCommand implements CommandExecutor, TabCompleter {
                 Town town = null;
                 if (args.length >= 2) {
                     town = plugin.getTownManager().getTownByName(args[1]);
+                    if (town == null) {
+                        player.sendMessage(ChatColor.RED + plugin.getMessage("town_not_found"));
+                        return true;
+                    }
+                    if (!player.hasPermission("townborders.admin") && !town.getOwner().equals(player.getUniqueId())) {
+                        player.sendMessage(ChatColor.RED + plugin.getMessage("no_permission"));
+                        return true;
+                    }
                 } else {
                     town = plugin.getTownManager().getTownByPlayer(player.getUniqueId());
-                }
-                if (town == null) {
-                    player.sendMessage(ChatColor.RED + plugin.getMessage("town_not_found"));
-                    return true;
+                    if (town == null) {
+                        player.sendMessage(ChatColor.RED + plugin.getMessage("town_not_found"));
+                        return true;
+                    }
                 }
                 player.sendMessage("§a=== " + town.getName() + " ===");
                 player.sendMessage("§7Owner: §f" + Bukkit.getOfflinePlayer(town.getOwner()).getName());
@@ -168,10 +178,34 @@ public class TownCommand implements CommandExecutor, TabCompleter {
                 showTownList(player);
                 break;
 
+            case "my":
+                showMyTowns(player);
+                break;
+
             default:
                 sendHelp(player);
         }
         return true;
+    }
+
+    private void showMyTowns(Player player) {
+        List<Town> towns = plugin.getTownManager().getAllTowns();
+        List<Town> playerTowns = towns.stream()
+                .filter(t -> t.getOwner().equals(player.getUniqueId()))
+                .collect(Collectors.toList());
+
+        if (playerTowns.isEmpty()) {
+            player.sendMessage("§eYou don't own any towns!");
+            return;
+        }
+
+        player.sendMessage("§6=== Your Towns ===");
+
+        for (Town town : playerTowns) {
+            player.sendMessage("§7- " + town.getName() + " §7(Chunks: " + town.getChunks().size() + ")");
+        }
+
+        player.sendMessage("§7Total: " + playerTowns.size() + " towns");
     }
 
     private boolean handleAdminCommand(CommandSender sender, String[] args) {
@@ -272,12 +306,25 @@ public class TownCommand implements CommandExecutor, TabCompleter {
     private void showTownList(CommandSender sender) {
         List<Town> towns = plugin.getTownManager().getAllTowns();
 
-        if (towns.isEmpty()) {
-            sender.sendMessage("§eNo towns created yet!");
-            return;
-        }
+        if (sender instanceof Player && !sender.hasPermission("townborders.admin")) {
+            Player player = (Player) sender;
+            towns = towns.stream()
+                    .filter(t -> t.getOwner().equals(player.getUniqueId()))
+                    .collect(Collectors.toList());
 
-        sender.sendMessage("§6=== All Towns ===");
+            if (towns.isEmpty()) {
+                player.sendMessage("§eYou don't own any towns!");
+                return;
+            }
+
+            player.sendMessage("§6=== Your Towns ===");
+        } else {
+            if (towns.isEmpty()) {
+                sender.sendMessage("§eNo towns created yet!");
+                return;
+            }
+            sender.sendMessage("§6=== All Towns ===");
+        }
 
         for (Town town : towns) {
             sender.sendMessage("§7- " + town.getName() + " §7(Chunks: " + town.getChunks().size() + ")");
@@ -291,7 +338,7 @@ public class TownCommand implements CommandExecutor, TabCompleter {
         List<String> result = new ArrayList<>();
 
         if (args.length == 1) {
-            List<String> commands = new ArrayList<>(Arrays.asList("create", "claim", "unclaim", "unclaimall", "info", "list"));
+            List<String> commands = new ArrayList<>(Arrays.asList("create", "claim", "unclaim", "unclaimall", "info", "list", "my"));
 
             if (sender.hasPermission("townborders.admin")) {
                 commands.addAll(Arrays.asList("addchunk", "removechunk", "delete", "clearallchunks", "reload"));
@@ -308,7 +355,19 @@ public class TownCommand implements CommandExecutor, TabCompleter {
                 args[0].equalsIgnoreCase("info") || args[0].equalsIgnoreCase("addchunk") ||
                 args[0].equalsIgnoreCase("removechunk") || args[0].equalsIgnoreCase("delete") ||
                 args[0].equalsIgnoreCase("clearallchunks"))) {
-            for (Town town : plugin.getTownManager().getAllTowns()) {
+
+            List<Town> townsToShow;
+
+            if (sender instanceof Player && !sender.hasPermission("townborders.admin")) {
+                Player player = (Player) sender;
+                townsToShow = plugin.getTownManager().getAllTowns().stream()
+                        .filter(t -> t.getOwner().equals(player.getUniqueId()))
+                        .collect(Collectors.toList());
+            } else {
+                townsToShow = plugin.getTownManager().getAllTowns();
+            }
+
+            for (Town town : townsToShow) {
                 if (town.getName().toLowerCase().startsWith(args[1].toLowerCase())) {
                     result.add(town.getName());
                 }
@@ -334,7 +393,8 @@ public class TownCommand implements CommandExecutor, TabCompleter {
         player.sendMessage("§e/town unclaim <name> §7- remove a chunk from your town");
         player.sendMessage("§e/town unclaimall §7- remove all chunks from your town");
         player.sendMessage("§e/town info [name] §7- info about a town");
-        player.sendMessage("§e/town list §7- list all towns");
+        player.sendMessage("§e/town list §7- list your towns");
+        player.sendMessage("§e/town my §7- list all your towns");
 
         if (player.hasPermission("townborders.admin")) {
             player.sendMessage("§7--- Admin Commands ---");

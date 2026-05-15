@@ -113,9 +113,13 @@ public class TownManager {
             return;
         }
 
+        removeChunkInternal(town, chunkKey);
+        player.sendMessage(plugin.getMessage("chunk_removed", town.getName()));
+    }
+
+    private void removeChunkInternal(Town town, String chunkKey) {
         town.removeChunk(chunkKey);
         chunkOwner.remove(chunkKey);
-        player.sendMessage(plugin.getMessage("chunk_removed", town.getName()));
 
         plugin.getDatabaseManager().saveChunks(town).thenRun(() -> {
             Bukkit.getScheduler().runTask(plugin, () -> plugin.getDynmap().removeChunkMarker(town, chunkKey));
@@ -124,13 +128,26 @@ public class TownManager {
 
     public void deleteTown(Town town) {
         plugin.getLogger().info("Deleting town: " + town.getName() + " (ID: " + town.getId() + ")");
+
+        for (String chunkKey : town.getChunks()) {
+            String[] parts = chunkKey.split(";");
+            if (parts.length >= 3) {
+                String areaId = "town_" + town.getId() + "_" + parts[0] + "_" + parts[1] + "_" + parts[2];
+                Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "dmarker deletearea id:" + areaId);
+            }
+        }
+
         for (String chunk : town.getChunks()) {
             chunkOwner.remove(chunk);
         }
-        towns.remove(town.getId());
-        plugin.getDatabaseManager().deleteTown(town.getId()).thenRun(() -> {
-            Bukkit.getScheduler().runTask(plugin, () -> plugin.getDynmap().cleanupTown(town));
+
+        town.getChunks().clear();
+
+        plugin.getDatabaseManager().saveChunks(town).thenRun(() -> {
+            plugin.getDatabaseManager().deleteTown(town.getId());
         });
+
+        towns.remove(town.getId());
     }
 
     public void deleteTownByName(String name) {

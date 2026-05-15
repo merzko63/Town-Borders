@@ -7,7 +7,6 @@ import org.bukkit.plugin.java.JavaPlugin;
 import ru.merzko63.townborders.commands.TownCommand;
 import ru.merzko63.townborders.managers.DatabaseManager;
 import ru.merzko63.townborders.managers.DynmapIntegration;
-import ru.merzko63.townborders.models.SignListener;
 import ru.merzko63.townborders.managers.TownManager;
 import ru.merzko63.townborders.models.TownBorderListener;
 
@@ -37,10 +36,6 @@ public class TownBorders extends JavaPlugin {
         databaseManager = new DatabaseManager(this);
         townManager = new TownManager(this);
         dynmap = new DynmapIntegration(this);
-
-        if (getConfig().getBoolean("auto-detect-signs", true)) {
-            getServer().getPluginManager().registerEvents(new SignListener(this), this);
-        }
 
         if (getConfig().getBoolean("border-messages.enabled", true)) {
             getServer().getPluginManager().registerEvents(new TownBorderListener(this), this);
